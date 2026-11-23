@@ -11,6 +11,7 @@ from core.ftypes import safe_product, validate_order
 from core.lazy import iter_orders_by_day, lazy_top_customers
 from core.memo import segment_customers, timed_call, top_products
 from core.recursion import by_price_range, by_tag, collect_products_recursive
+from core.service import AnalyticsService
 from core.transforms import (   #корзинага импорттау
     add_to_cart,
     average_order_value,
@@ -268,6 +269,40 @@ elif menu == "Reports":
     user_names = {u.id: u.name for u in users}
     for user_id, segment in segments:
         st.write(f"{user_names.get(user_id, user_id)} — **{segment}**")
+
+    st.divider()
+    st.subheader("📅 Дневной отчёт (core/service.py — AnalyticsService)")
+    st.markdown(
+        "`AnalyticsService.daily_report` — чистых функций композиция (`compose/pipe` из "
+        "`core/compose.py`): сначала заказы отфильтровываются по дню (`iter_orders_by_day`), "
+        "затем из этого промежуточного результата строится отчёт. Ниже видны оба шага."
+    )
+
+    available_days = sorted({o.ts for o in st.session_state.orders})
+    selected_day = st.selectbox("Выберите день", available_days)
+
+    analytics = AnalyticsService(products, users, st.session_state.orders)
+    report = analytics.daily_report(selected_day, top_k=5)
+
+    st.caption(f"Шаг 1 — iter_orders_by_day: найдено {len(report['day_orders'])} заказ(ов) за {selected_day}")
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Оплаченные заказы", report["paid_count"])
+    col2.metric("Сумма продаж", f"{report['total_sales']:,} ₸")
+    col3.metric("Средний чек", f"{report['average_order_value']:,.0f} ₸")
+
+    st.caption("Шаг 2 — build_report: метрики + top_products (с кэшем) посчитаны из day_orders")
+    if report["top_products"]:
+        for idx, prod in enumerate(report["top_products"], start=1):
+            st.write(f"{idx}. **{prod.title}** — {prod.price:,} ₸")
+    else:
+        st.info("В этот день нет оплаченных заказов.")
+
+    top_customers = analytics.top_customers_for_day(selected_day, k=5)
+    if top_customers:
+        st.caption("Топ покупателей за день (AnalyticsService.top_customers_for_day)")
+        for user_id, spend in top_customers:
+            st.write(f"{user_names.get(user_id, user_id)} — {spend:,} ₸")
 
 elif menu == "Async/FRP":
     st.title("⚡ Async/FRP — шина событий (core/frp.py)")
