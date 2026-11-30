@@ -263,6 +263,22 @@ elif menu == "Pipelines":
     subtree_products = catalog_service.category_subtree_products(subtree_root_id)
     st.write(f"Товаров в поддереве «{subtree_choice}»: **{len(subtree_products)}**")
 
+    st.markdown(
+        "Все три фильтра сразу — `filter_products(cat_id, price_range, tag)` строит "
+        "`pipe` из всех трёх шагов (`by_category` берёт только точное совпадение "
+        "категории, без потомков):"
+    )
+    exact_cat_choice = st.selectbox(
+        "Точная категория (без подкатегорий)", [c.name for c in categories], key="exact_cat"
+    )
+    exact_cat_id = next(c.id for c in categories if c.name == exact_cat_choice)
+    triple_filtered = catalog_service.filter_products(
+        cat_id=exact_cat_id,
+        price_range=(selected_lo, selected_hi),
+        tag=None if tag_choice == "Все" else tag_choice,
+    )
+    st.write(f"Категория + цена + тег вместе нашли: **{len(triple_filtered)}** товаров")
+
     st.divider()
     st.subheader("Ленивая потоковая обработка (core/lazy.py)")
     st.markdown(
