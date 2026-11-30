@@ -44,3 +44,10 @@ def test_run_full_report_returns_all_expected_sections():
     assert "2026-01-03" in report["sales_by_day"]
     assert len(report["top_products"]) <= 3
     assert len(report["top_customers"]) <= 3
+
+
+def test_run_full_report_totals_are_scoped_to_selected_days():
+    days = ["2026-01-03", "2026-01-06", "2026-01-20"]
+    report = asyncio.run(run_full_report("data/seed.json", days, top_k=5))
+
+    assert report["total_sales"] == sum(report["sales_by_day"].values())
