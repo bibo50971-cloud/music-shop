@@ -1,10 +1,12 @@
-import sys  
+import asyncio
+import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import streamlit as st
 
+from core.async_report import run_full_report
 from core.domain import Cart, Discount
 from core.frp import create_shop_event_bus
 from core.ftypes import safe_product, validate_order
@@ -349,6 +351,39 @@ elif menu == "Async/FRP":
     st.subheader("Журнал событий")
     for line in reversed(st.session_state.event_log[-10:]):
         st.caption(line)
+
+    st.divider()
+    st.subheader("🔁 Async: полный отчёт в один клик (core/async_report.py)")
+    st.markdown(
+        "`run_full_report` — end-to-end сценарий: загрузка seed.json → фильтрация "
+        "оплаченных заказов → ленивые агрегаты (`lazy_top_customers`) → кэш "
+        "(`top_products`) → `sales_by_day`, которая считает продажи по нескольким "
+        "дням **параллельно** через `asyncio.gather` (реальный `async/await`, а не "
+        "последовательный цикл)."
+    )
+
+    all_days = sorted({o.ts for o in st.session_state.orders})
+    selected_days = st.multiselect("Дни для sales_by_day", all_days, default=all_days[:3])
+
+    if st.button("Сформировать полный отчёт"):
+        full_report = asyncio.run(run_full_report(SEED_PATH, selected_days, top_k=5))
+
+        st.caption("sales_by_day — каждый день посчитан в своей coroutine, все дни ждутся вместе")
+        for day, amount in full_report["sales_by_day"].items():
+            st.write(f"{day}: {amount:,} ₸")
+
+        col7, col8 = st.columns(2)
+        col7.metric("Всего продаж", f"{full_report['total_sales']:,} ₸")
+        col8.metric("Оплаченных заказов", full_report["paid_count"])
+
+        st.caption("Top products (из core/memo.py, с кэшем)")
+        for idx, prod in enumerate(full_report["top_products"], start=1):
+            st.write(f"{idx}. **{prod.title}** — {prod.price:,} ₸")
+
+        st.caption("Top customers (из core/lazy.py, ленивый генератор)")
+        name_by_id = {u.id: u.name for u in users}
+        for user_id, spend in full_report["top_customers"]:
+            st.write(f"{name_by_id.get(user_id, user_id)} — {spend:,} ₸")
 
 else:
     st.title(f"Раздел: {menu}")
