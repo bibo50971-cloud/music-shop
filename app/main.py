@@ -430,7 +430,9 @@ elif menu == "Async/FRP":
         "последовательный цикл)."
     )
 
-    all_days = sorted({o.ts for o in st.session_state.orders})
+    # run_full_report читает seed.json заново (см. ниже), поэтому список дней должен
+    # совпадать с этим же источником, а не с сессионными демо-заказами
+    all_days = sorted({o.ts for o in orders})
     selected_days = st.multiselect("Дни для sales_by_day", all_days, default=all_days[:3])
 
     if st.button("Сформировать полный отчёт"):
