@@ -364,9 +364,14 @@ elif menu == "Reports":
 
     top_customers = analytics.top_customers_for_day(selected_day, k=5)
     if top_customers:
-        st.caption("Топ покупателей за день (AnalyticsService.top_customers_for_day)")
+        st.caption(
+            "Топ покупателей за день (AnalyticsService.top_customers_for_day), "
+            "сегмент — из AnalyticsService.customer_segments"
+        )
+        segment_by_user_id = dict(analytics.customer_segments())
         for user_id, spend in top_customers:
-            st.write(f"{user_names.get(user_id, user_id)} — {spend:,} ₸")
+            segment = segment_by_user_id.get(user_id, "unknown")
+            st.write(f"{user_names.get(user_id, user_id)} — {spend:,} ₸ — **{segment}**")
 
 elif menu == "Async/FRP":
     st.title("⚡ Async/FRP — шина событий (core/frp.py)")
