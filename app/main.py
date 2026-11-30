@@ -13,7 +13,7 @@ from core.ftypes import safe_product, validate_order
 from core.lazy import iter_orders_by_day, lazy_top_customers
 from core.memo import segment_customers, timed_call, top_products
 from core.recursion import by_price_range, by_tag, collect_products_recursive
-from core.service import AnalyticsService
+from core.service import AnalyticsService, CatalogService, OrderService
 from core.transforms import (   #корзинага импорттау
     add_to_cart,
     average_order_value,
@@ -179,6 +179,33 @@ elif menu == "Functional Core":
             error = result.left_or_else({"error": "unknown"})
             st.error(f"Either.Left: {error}")
 
+    st.divider()
+    st.subheader("OrderService — фасад (core/service.py, Лаба №7)")
+    st.markdown(
+        "`OrderService.cart_total` и `place_order` — композиции `cart_line_items` "
+        "(`core/transforms.py`) через `pipe`, собранные в сервис с внедрённой "
+        "зависимостью `products` (dependency injection)."
+    )
+
+    order_service = OrderService(products)
+    current_total = order_service.cart_total(st.session_state.cart)
+    st.metric("OrderService.cart_total (текущая корзина)", f"{current_total:,} ₸")
+
+    if st.button("Оформить заказ через OrderService.place_order"):
+        if not st.session_state.cart.items:
+            st.warning("Корзина пуста — добавьте товары на вкладке Overview.")
+        else:
+            new_order = order_service.place_order(
+                st.session_state.cart,
+                order_id=f"ord_facade_{len(st.session_state.orders) + 1}",
+                ts="2026-01-01",
+            )
+            st.session_state.orders = st.session_state.orders + (new_order,)
+            st.session_state.cart = Cart(
+                id=st.session_state.cart.id, user_id=st.session_state.cart.user_id, items=()
+            )
+            st.success(f"Заказ {new_order.id} создан через фасад, сумма {new_order.total:,} ₸")
+
 elif menu == "Pipelines":
     st.title("🔍 Pipelines — фильтрация каталога")
     st.markdown(
@@ -216,6 +243,25 @@ elif menu == "Pipelines":
             f"**{prod.title}** — {cat_names.get(prod.category_id, prod.category_id)} — "
             f"{prod.price:,} ₸ — {', '.join(prod.tags) or '—'}"
         )
+
+    st.divider()
+    st.subheader("CatalogService — фасад (core/service.py, Лаба №7)")
+    st.markdown(
+        "Тот же фильтр по цене/тегу, но через `CatalogService.filter_products` — "
+        "внутри он строит `pipe` только из тех шагов-фильтров, которые реально заданы."
+    )
+    catalog_service = CatalogService(categories, products)
+    facade_filtered = catalog_service.filter_products(
+        price_range=(selected_lo, selected_hi),
+        tag=None if tag_choice == "Все" else tag_choice,
+    )
+    st.write(f"`CatalogService.filter_products` нашёл: **{len(facade_filtered)}** товаров")
+
+    st.markdown("`category_subtree_products` — категория и все её подкатегории одним вызовом:")
+    subtree_choice = st.selectbox("Категория для поддерева", [c.name for c in categories], key="subtree_cat")
+    subtree_root_id = next(c.id for c in categories if c.name == subtree_choice)
+    subtree_products = catalog_service.category_subtree_products(subtree_root_id)
+    st.write(f"Товаров в поддереве «{subtree_choice}»: **{len(subtree_products)}**")
 
     st.divider()
     st.subheader("Ленивая потоковая обработка (core/lazy.py)")
