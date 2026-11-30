@@ -1,5 +1,6 @@
 import asyncio
 import sys
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -198,7 +199,7 @@ elif menu == "Functional Core":
             new_order = order_service.place_order(
                 st.session_state.cart,
                 order_id=f"ord_facade_{len(st.session_state.orders) + 1}",
-                ts="2026-01-01",
+                ts=date.today().isoformat(),
             )
             st.session_state.orders = st.session_state.orders + (new_order,)
             st.session_state.cart = Cart(
