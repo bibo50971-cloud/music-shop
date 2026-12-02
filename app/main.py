@@ -278,6 +278,10 @@ elif menu == "Pipelines":
         price_range=(selected_lo, selected_hi),
         tag=None if tag_choice == "Все" else tag_choice,
     )
+    st.caption(
+        f"Используются цена/тег из фильтра выше: {selected_lo:,}–{selected_hi:,} ₸, "
+        f"тег «{tag_choice}»"
+    )
     st.write(f"Категория + цена + тег вместе нашли: **{len(triple_filtered)}** товаров")
 
     st.divider()
